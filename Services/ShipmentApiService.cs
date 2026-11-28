@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -54,7 +55,16 @@ public class ShipmentApiService : IShipmentApiService
                     $"The service returned an error (HTTP {code}).");
             }
 
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            string body;
+            try
+            {
+                body = await response.Content.ReadAsStringAsync(cancellationToken);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new ShipmentApiException(ApiFailureKind.Unreachable,
+                    "The connection to the shipment service was lost while reading the response.", ex);
+            }
 
             ShipmentResponse? result;
             try
@@ -73,9 +83,21 @@ public class ShipmentApiService : IShipmentApiService
                     "The service response did not contain a shipment list.");
             }
 
+            if (!result.Shipments.All(IsUsable))
+            {
+                throw new ShipmentApiException(ApiFailureKind.InvalidResponse,
+                    "The service response contained incomplete shipment records.");
+            }
+
             return result;
         }
     }
+
+    // A record must at least have a tracking number and an update time.
+    private static bool IsUsable(Shipment? s) =>
+        s is not null
+        && !string.IsNullOrWhiteSpace(s.TrackingNumber)
+        && s.LastUpdatedUtc != default;
 
     private Uri BuildUri()
     {
