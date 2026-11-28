@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,10 +12,26 @@ namespace HubLink.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
+    private const string AllStatuses = "All";
+
     private readonly IShipmentApiService _api;
+    private List<Shipment> _retrieved = new();   // everything the last successful request returned
     private DateTime? _lastLoadedAt;
 
+    // What the list shows (affected by the filter).
     public ObservableCollection<Shipment> Shipments { get; } = new();
+
+    public IReadOnlyList<string> StatusFilters { get; } = new[]
+    {
+        AllStatuses,
+        ShipmentStatus.Pending,
+        ShipmentStatus.InTransit,
+        ShipmentStatus.Delivered,
+        ShipmentStatus.Exception
+    };
+
+    [ObservableProperty]
+    private string _selectedStatusFilter = AllStatuses;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
@@ -28,12 +46,23 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _statusMessage = "Loading shipments...";
 
+    [ObservableProperty]
+    private string _listMessage = "";
+
+    // Summary: always based on ALL retrieved shipments, never on the filter.
+    [ObservableProperty] private int _totalCount;
+    [ObservableProperty] private int _pendingCount;
+    [ObservableProperty] private int _inTransitCount;
+    [ObservableProperty] private int _deliveredCount;
+    [ObservableProperty] private int _exceptionCount;
+
     public MainViewModel(IShipmentApiService api)
     {
         _api = api;
     }
 
-    // Blocks a second request while one is running (no overlapping refreshes).
+    partial void OnSelectedStatusFilterChanged(string value) => ApplyFilter();
+
     private bool CanRefresh() => !IsLoading;
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
@@ -48,15 +77,15 @@ public partial class MainViewModel : ObservableObject
         {
             var response = await _api.GetShipmentsAsync();
 
-            Shipments.Clear();
-            foreach (var shipment in response.Shipments!)
-                Shipments.Add(shipment);
-
+            _retrieved = response.Shipments!.ToList();
             _lastLoadedAt = DateTime.Now;
 
-            StatusMessage = Shipments.Count == 0
+            UpdateSummary();
+            ApplyFilter();
+
+            StatusMessage = _retrieved.Count == 0
                 ? $"No shipments found for branch {response.BranchCode}. (Last refreshed {_lastLoadedAt:T})"
-                : $"Loaded {Shipments.Count} shipment(s) for branch {response.BranchCode}. Last refreshed {_lastLoadedAt:T}.";
+                : $"Loaded {_retrieved.Count} shipment(s) for branch {response.BranchCode}. Last refreshed {_lastLoadedAt:T}.";
         }
         catch (ShipmentApiException ex)
         {
@@ -72,14 +101,41 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private void ApplyFilter()
+    {
+        IEnumerable<Shipment> visible = SelectedStatusFilter == AllStatuses
+            ? _retrieved
+            : _retrieved.Where(s => s.Status == SelectedStatusFilter);
+
+        Shipments.Clear();
+        foreach (var shipment in visible)
+            Shipments.Add(shipment);
+
+        if (_retrieved.Count == 0)
+            ListMessage = "";
+        else if (Shipments.Count == 0)
+            ListMessage = $"No shipments with status {SelectedStatusFilter}.";
+        else
+            ListMessage = $"Showing {Shipments.Count} of {_retrieved.Count} shipment(s).";
+    }
+
+    private void UpdateSummary()
+    {
+        TotalCount = _retrieved.Count;
+        PendingCount = _retrieved.Count(s => s.Status == ShipmentStatus.Pending);
+        InTransitCount = _retrieved.Count(s => s.Status == ShipmentStatus.InTransit);
+        DeliveredCount = _retrieved.Count(s => s.Status == ShipmentStatus.Delivered);
+        ExceptionCount = _retrieved.Count(s => s.Status == ShipmentStatus.Exception);
+    }
+
     private void ShowFailure(string message)
     {
         HasError = true;
         ErrorMessage = message;
 
-        // Old data may stay visible only if it is clearly labeled as old.
-        StatusMessage = Shipments.Count > 0
-            ? $"Refresh failed. The list below is PREVIOUSLY LOADED data from {_lastLoadedAt:T}, not new data."
+        // Old data stays visible only if it is clearly labeled as old.
+        StatusMessage = _retrieved.Count > 0
+            ? $"Refresh failed. The data below (and the summary) is PREVIOUSLY LOADED from {_lastLoadedAt:T}, not new data."
             : "Refresh failed. No shipment data is available.";
     }
 }

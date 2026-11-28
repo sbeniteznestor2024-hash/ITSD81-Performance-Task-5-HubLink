@@ -4,9 +4,9 @@
         xmlns:models="using:HubLink.Models"
         x:Class="HubLink.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="HubLink" Width="950" Height="580" MinWidth="760" MinHeight="420">
+        Title="HubLink" Width="950" Height="640" MinWidth="760" MinHeight="460">
 
-  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="16">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" Margin="16">
 
     <!-- Title and Refresh -->
     <DockPanel Grid.Row="0">
@@ -32,11 +32,33 @@
     </Border>
 
     <!-- Status line -->
-    <TextBlock Grid.Row="3" Margin="0,10,0,10" Text="{Binding StatusMessage}"
+    <TextBlock Grid.Row="3" Margin="0,10,0,0" Text="{Binding StatusMessage}"
                TextWrapping="Wrap" />
 
+    <!-- Summary (all retrieved shipments, not affected by the filter) -->
+    <Border Grid.Row="4" Margin="0,10,0,0" Padding="12,8" CornerRadius="4"
+            Background="#2D2D30">
+      <StackPanel Orientation="Horizontal" Spacing="24">
+        <TextBlock Text="Summary" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding TotalCount, StringFormat='Total: {0}'}" />
+        <TextBlock Text="{Binding PendingCount, StringFormat='Pending: {0}'}" />
+        <TextBlock Text="{Binding InTransitCount, StringFormat='InTransit: {0}'}" />
+        <TextBlock Text="{Binding DeliveredCount, StringFormat='Delivered: {0}'}" />
+        <TextBlock Text="{Binding ExceptionCount, StringFormat='Exception: {0}'}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Status filter -->
+    <DockPanel Grid.Row="5" Margin="0,10,0,10">
+      <TextBlock Text="Filter by status:" VerticalAlignment="Center" Margin="0,0,10,0" />
+      <ComboBox ItemsSource="{Binding StatusFilters}"
+                SelectedItem="{Binding SelectedStatusFilter}"
+                Width="160" />
+      <TextBlock Text="{Binding ListMessage}" VerticalAlignment="Center" Margin="16,0,0,0" />
+    </DockPanel>
+
     <!-- Column headers -->
-    <Grid Grid.Row="4" ColumnDefinitions="140,*,*,110,190" Margin="12,0,12,4">
+    <Grid Grid.Row="6" ColumnDefinitions="140,*,*,110,190" Margin="12,0,12,4">
       <TextBlock Grid.Column="0" Text="Tracking No." FontWeight="SemiBold" />
       <TextBlock Grid.Column="1" Text="Origin" FontWeight="SemiBold" />
       <TextBlock Grid.Column="2" Text="Destination" FontWeight="SemiBold" />
@@ -45,7 +67,7 @@
     </Grid>
 
     <!-- Shipment rows -->
-    <ListBox Grid.Row="5" ItemsSource="{Binding Shipments}">
+    <ListBox Grid.Row="7" ItemsSource="{Binding Shipments}">
       <ListBox.Styles>
         <Style Selector="ListBoxItem">
           <Setter Property="HorizontalContentAlignment" Value="Stretch" />
