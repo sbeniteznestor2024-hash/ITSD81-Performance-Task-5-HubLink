@@ -8,10 +8,12 @@
 
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" Margin="16">
 
-    <!-- Title and Refresh -->
+    <!-- Title, Export and Refresh -->
     <DockPanel Grid.Row="0">
       <Button DockPanel.Dock="Right" Content="Refresh"
               Command="{Binding RefreshCommand}" />
+      <Button DockPanel.Dock="Right" Content="Export CSV" Margin="0,0,10,0"
+              Command="{Binding ExportCsvCommand}" />
       <TextBlock Text="HubLink - Branch Shipments" FontSize="22" FontWeight="SemiBold"
                  VerticalAlignment="Center" />
     </DockPanel>
@@ -31,9 +33,14 @@
       </DockPanel>
     </Border>
 
-    <!-- Status line -->
-    <TextBlock Grid.Row="3" Margin="0,10,0,0" Text="{Binding StatusMessage}"
-               TextWrapping="Wrap" />
+    <!-- Status line and export result -->
+    <StackPanel Grid.Row="3" Margin="0,10,0,0" Spacing="4">
+      <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding ExportMessage}" TextWrapping="Wrap"
+                 Foreground="#4CAF50" IsVisible="{Binding ExportSucceeded}" />
+      <TextBlock Text="{Binding ExportMessage}" TextWrapping="Wrap"
+                 Foreground="#FF6B6B" IsVisible="{Binding ExportFailed}" />
+    </StackPanel>
 
     <!-- Summary (all retrieved shipments, not affected by the filter) -->
     <Border Grid.Row="4" Margin="0,10,0,0" Padding="12,8" CornerRadius="4"
